@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trading Journal Pro | Live News Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+        body { font-family: 'Cairo', sans-serif; background-color: #050505; color: #e2e8f0; overflow: hidden; }
+        .glass { background: rgba(15, 15, 18, 0.95); border: 1px solid rgba(255, 255, 255, 0.05); }
+        /* Sidebar Left */
+        .sidebar { width: 260px; height: 100vh; position: fixed; left: 0; top: 0; z-index: 1000; background: #0a0a0c; border-right: 1px solid #1f1f23; transition: 0.3s; transform: translateX(-100%); }
+        .sidebar.open { transform: translateX(0); }
+        .main-content { margin-left: 0; height: 100vh; overflow-y: auto; transition: 0.3s; padding: 20px; }
+        @media (min-width: 1024px) { .main-content { margin-left: 260px; } .sidebar { transform: translateX(0); } }
+        
+        .nav-item { cursor: pointer; padding: 12px 20px; display: flex; align-items: center; gap: 12px; color: #94a3b8; border-radius: 10px; margin: 4px 12px; transition: 0.2s; }
+        .nav-item:hover, .nav-item.active { background: #16653433; color: #22c55e; font-weight: bold; }
+        
+        .page-section { display: none; }
+        .page-section.active { display: block; animation: fadeIn 0.3s ease; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+        
+        input, select, textarea { background: #000 !important; border: 1px solid #2d2d33 !important; color: white !important; padding: 10px; border-radius: 8px; width: 100%; outline: none; }
+        .log-table-wrapper { overflow-x: auto; border-radius: 12px; background: #0f0f12; }
+        table { width: 100%; border-collapse: collapse; white-space: nowrap; font-size: 13px; }
+        th { background: #16161a; padding: 15px; color: #64748b; border-bottom: 2px solid #2d2d33; }
+        td { padding: 12px; text-align: center; border-bottom: 1px solid #1f1f23; }
+        .status-tp { color: #22c55e; background: rgba(34, 197, 94, 0.1); padding: 4px 8px; border-radius: 4px; }
+        .status-sl { color: #ef4444; background: rgba(239, 68, 68, 0.1); padding: 4px 8px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+    <aside id="sidebar" class="sidebar">
+        <div class="p-6 border-b border-white/5 flex items-center gap-3">
+            <div class="bg-green-500 p-2 rounded-lg"><i data-lucide="trending-up" class="text-black"></i></div>
+            <h2 class="text-xl font-black text-white italic">TRADING PRO</h2>
+        </div>
+        <nav class="mt-4">
+            <div onclick="showPage('dashboard')" class="nav-item active" id="nav-dashboard"><i data-lucide="layout-dashboard"></i> Dashboard</div>
+            <div onclick="showPage('add-trade')" class="nav-item" id="nav-add-trade"><i data-lucide="plus-circle"></i> Add Trade</div>
+            <div onclick="showPage('history')" class="nav-item" id="nav-history"><i data-lucide="database"></i> Trade Log</div>
+            <div onclick="showPage('calendar')" class="nav-item" id="nav-calendar"><i data-lucide="calendar"></i> Calendar</div>
+            <div onclick="showPage('news')" class="nav-item" id="nav-news"><i data-lucide="globe"></i> Market News</div>
+            <div onclick="showPage('settings')" class="nav-item" id="nav-settings"><i data-lucide="settings"></i> Settings</div>
+        </nav>
+    </aside>
+
+    <main class="main-content">
+        <header class="flex justify-between items-center mb-6 glass p-4 rounded-2xl">
+            <button onclick="toggleSidebar()" class="lg:hidden p-2"><i data-lucide="menu"></i></button>
+            <h1 id="page-title" class="text-lg font-bold">DASHBOARD</h1>
+            <div id="live-clock" class="text-sm font-mono text-green-500 bg-green-500/10 px-4 py-1 rounded-full border border-green-500/20">--:--:--</div>
+        </header>
+
+        <section id="dashboard" class="page-section active">
+            <div class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
+                <div class="glass p-4 rounded-2xl border-b-4 border-blue-500"><p class="text-[10px] text-gray-500 uppercase">Capital</p><h3 id="d-cap" class="text-xl font-bold">$0</h3></div>
+                <div class="glass p-4 rounded-2xl border-b-4 border-green-500"><p class="text-[10px] text-gray-500 uppercase">Balance</p><h3 id="d-bal" class="text-xl font-bold">$0</h3></div>
+                <div class="glass p-4 rounded-2xl border-b-4 border-orange-500"><p class="text-[10px] text-gray-500 uppercase font-black">MD REMAINING</p><h3 id="d-md" class="text-xl font-bold text-orange-500">$0</h3></div>
+                <div class="glass p-4 rounded-2xl border-b-4 border-purple-500"><p class="text-[10px] text-gray-500 uppercase">Target Left</p><h3 id="d-target" class="text-xl font-bold">$0</h3></div>
+                <div class="glass p-4 rounded-2xl border-b-4 border-yellow-500"><p class="text-[10px] text-gray-500 uppercase">Win Rate</p><h3 id="d-wr" class="text-xl font-bold">0%</h3></div>
+                <div class="glass p-4 rounded-2xl border-b-4 border-red-500"><p class="text-[10px] text-gray-500 uppercase">Net P/L</p><h3 id="d-net" class="text-xl font-bold">$0</h3></div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 glass p-6 rounded-3xl">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-sm font-bold flex items-center gap-2 text-red-500"><i data-lucide="flame"></i> Today's Live News (Investing)</h3>
+                        <a href="https://sa.investing.com/economic-calendar/" target="_blank" class="text-[10px] text-blue-400 underline">View Full Calendar</a>
+                    </div>
+                    <div id="dash-news-container" class="space-y-3">
+                        <p class="text-center text-gray-600 animate-pulse">جاري جلب الأخبار الحقيقية...</p>
+                    </div>
+                </div>
+                <div class="glass p-6 rounded-3xl">
+                    <h3 class="text-sm font-bold mb-4">Quick Analysis</h3>
+                    <canvas id="miniEquityChart" height="200"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="add-trade" class="page-section">
+            <form id="trade-form" class="glass p-6 rounded-3xl grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div class="md:col-span-4 border-b border-white/5 pb-2 mb-2"><h2 class="font-bold text-green-500">Master Data Entry (Full 20 Fields)</h2></div>
+                <div><label class="text-[10px] text-gray-500">1. Date</label><input type="datetime-local" id="f-date" required></div>
+                <div><label class="text-[10px] text-gray-500">2. Symbol</label><input type="text" id="f-symbol" placeholder="XAUUSD" required></div>
+                <div><label class="text-[10px] text-gray-500">3. Type</label><select id="f-type"><option value="Buy">Buy 📈</option><option value="Sell">Sell 📉</option></select></div>
+                <div><label class="text-[10px] text-gray-500">4. Lot Size</label><input type="number" id="f-lot" step="0.01" value="0.10"></div>
+                <div><label class="text-[10px] text-gray-500">5. Entry Price</label><input type="number" id="f-entry" step="any" oninput="calcTrade()" required></div>
+                <div><label class="text-[10px] text-red-400">6. Stop Loss</label><input type="number" id="f-sl" step="any" oninput="calcTrade()" required></div>
+                <div><label class="text-[10px] text-gray-500">7. Exit Price</label><input type="number" id="f-exit" step="any" oninput="calcTrade()" required></div>
+                <div><label class="text-[10px] text-green-400">8. Take Profit</label><input type="number" id="f-tp" step="any" oninput="calcTrade()" required></div>
+                <div class="bg-black/50 p-2 rounded-lg"><label class="text-[10px] text-yellow-500">9. RR Ratio</label><div id="calc-rr" class="font-bold">1:0.0</div></div>
+                <div class="bg-black/50 p-2 rounded-lg"><label class="text-[10px] text-blue-500">10. Auto P/L</label><div id="calc-pl" class="font-bold">$0.00</div></div>
+                <div><label class="text-[10px] text-orange-400">11. Manual P/L</label><input type="number" id="f-pl-manual"></div>
+                <div><label class="text-[10px] text-gray-500">12. Status</label><select id="f-status"><option value="TP">TP ✅</option><option value="SL">SL ❌</option><option value="BE">BE 🔵</option></select></div>
+                <div class="md:col-span-2"><label class="text-[10px] text-gray-500">13. Trade Link</label><input type="url" id="f-link" placeholder="Chart URL"></div>
+                <div><label class="text-[10px] text-gray-500">14. Strategy</label><input type="text" id="f-strategy"></div>
+                <div><label class="text-[10px] text-gray-500">15. Session</label><select id="f-session"><option>London</option><option>New York</option><option>Asia</option></select></div>
+                <div><label class="text-[10px] text-gray-500">16. Duration</label><input type="text" id="f-duration"></div>
+                <div><label class="text-[10px] text-gray-500">17. Mood</label><input type="text" id="f-mood"></div>
+                <div><label class="text-[10px] text-gray-500">18. Plan Commitment</label><select id="f-plan"><option value="Yes">Yes</option><option value="No">No</option></select></div>
+                <div><label class="text-[10px] text-gray-500">19. Comm/Swap</label><input type="number" id="f-comm" value="0"></div>
+                <div class="md:col-span-4"><label class="text-[10px] text-gray-500">20. Notes</label><textarea id="f-notes" rows="2"></textarea></div>
+                <button type="submit" class="md:col-span-4 bg-green-600 text-black font-black py-4 rounded-xl">SAVE TRADE TO LOG</button>
+            </form>
+        </section>
+
+        <section id="history" class="page-section">
+            <div class="glass p-4 rounded-3xl">
+                <div class="flex justify-between items-center mb-4">
+                    <h2 class="font-bold">Trading Journal (Full Data)</h2>
+                    <button onclick="exportCSV()" class="bg-blue-600 px-4 py-2 rounded-lg text-xs">Export to Excel</button>
+                </div>
+                <div class="log-table-wrapper">
+                    <table id="trade-log">
+                        <thead>
+                            <tr>
+                                <th>Date</th><th>Symbol</th><th>Type</th><th>Lot</th><th>Entry</th><th>Exit</th><th>RR</th><th>P/L</th><th>Status</th><th>Link</th><th>Strategy</th><th>Session</th><th>Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody id="log-body"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <section id="news" class="page-section">
+            <div class="glass p-6 rounded-3xl">
+                <h2 class="text-xl font-bold mb-6">Live Market Insights (Investing RSS)</h2>
+                <div id="live-news-feed" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+            </div>
+        </section>
+
+        <section id="settings" class="page-section">
+            <div class="max-w-md mx-auto glass p-8 rounded-3xl">
+                <h2 class="text-xl font-bold mb-6">System Config</h2>
+                <div class="space-y-4">
+                    <div><label class="text-xs">Capital ($)</label><input type="number" id="s-cap"></div>
+                    <div><label class="text-xs">Max Drawdown (%)</label><input type="number" id="s-md"></div>
+                    <div><label class="text-xs">Time Format</label><select id="s-time"><option value="12">12 Hour</option><option value="24">24 Hour</option></select></div>
+                    <button onclick="saveSettings()" class="w-full bg-green-600 text-black font-bold py-3 rounded-lg mt-4">Save Configuration</button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        let trades = JSON.parse(localStorage.getItem('trj_pro_v8')) || [];
+        let config = JSON.parse(localStorage.getItem('trj_cfg_v8')) || { cap: 100000, md: 10, time: '12' };
+
+        // --- NAVIGATION ---
+        function toggleSidebar() { document.getElementById('sidebar').classList.toggle('open'); }
+        function showPage(id) {
+            document.querySelectorAll('.page-section').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById(id).classList.add('active');
+            document.getElementById('nav-' + id).classList.add('active');
+            if (window.innerWidth < 1024) toggleSidebar();
+            if (id === 'dashboard') refreshDashboard();
+            if (id === 'history') refreshHistory();
+            if (id === 'news') fetchLiveNews();
+        }
+
+        // --- CALCULATION ---
+        function calcTrade() {
+            const type = document.getElementById('f-type').value;
+            const entry = parseFloat(document.getElementById('f-entry').value) || 0;
+            const exit = parseFloat(document.getElementById('f-exit').value) || 0;
+            const sl = parseFloat(document.getElementById('f-sl').value) || 0;
+            const tp = parseFloat(document.getElementById('f-tp').value) || 0;
+            const lot = parseFloat(document.getElementById('f-lot').value) || 0;
+
+            if (entry && exit) {
+                let pnl = (type === 'Buy' ? (exit - entry) : (entry - exit)) * lot * 1000; // Simplified for Demo
+                document.getElementById('calc-pl').innerText = `$${pnl.toFixed(2)}`;
+            }
+            if (entry && sl && tp) {
+                const rr = (Math.abs(tp - entry) / Math.abs(entry - sl)).toFixed(2);
+                document.getElementById('calc-rr').innerText = `1:${rr}`;
+            }
+        }
+
+        // --- FORM SUBMIT ---
+        document.getElementById('trade-form').onsubmit = function(e) {
+            e.preventDefault();
+            const trade = {
+                id: Date.now(),
+                date: document.getElementById('f-date').value,
+                symbol: document.getElementById('f-symbol').value,
+                type: document.getElementById('f-type').value,
+                lot: document.getElementById('f-lot').value,
+                entry: document.getElementById('f-entry').value,
+                exit: document.getElementById('f-exit').value,
+                rr: document.getElementById('calc-rr').innerText,
+                pl: parseFloat(document.getElementById('f-pl-manual').value) || parseFloat(document.getElementById('calc-pl').innerText.replace('$','')),
+                status: document.getElementById('f-status').value,
+                link: document.getElementById('f-link').value,
+                strategy: document.getElementById('f-strategy').value,
+                session: document.getElementById('f-session').value,
+                notes: document.getElementById('f-notes').value
+            };
+            trades.push(trade);
+            localStorage.setItem('trj_pro_v8', JSON.stringify(trades));
+            alert("Saved!");
+            showPage('history');
+        };
+
+        // --- NEWS ENGINE (LIVE FROM INVESTING) ---
+        async function fetchLiveNews() {
+            const dashContainer = document.getElementById('dash-news-container');
+            const feedContainer = document.getElementById('live-news-feed');
+            
+            try {
+                // جلب الأخبار من Investing RSS عبر وسيط CORS
+                const res = await fetch('https://api.rss2json.com/v1/api.json?rss_url=https://sa.investing.com/rss/news_285.rss');
+                const data = await res.json();
+                
+                const newsHtml = data.items.slice(0, 10).map(item => `
+                    <div class="glass p-4 rounded-xl border-l-4 border-green-500 hover:bg-white/5 transition cursor-pointer" onclick="window.open('${item.link}', '_blank')">
+                        <div class="flex justify-between items-start">
+                            <div>
+                                <h4 class="text-xs font-bold text-white mb-1">${item.title}</h4>
+                                <p class="text-[9px] text-gray-500">${item.pubDate} | Investing.com</p>
+                            </div>
+                            <i data-lucide="external-link" size="14" class="text-green-500"></i>
+                        </div>
+                    </div>
+                `).join('');
+
+                if(dashContainer) dashContainer.innerHTML = newsHtml.slice(0, 500); // عرض 5 أخبار في الداشبورد
+                if(feedContainer) feedContainer.innerHTML = newsHtml;
+                lucide.createIcons();
+            } catch (e) {
+                console.error("News Fetch Error");
+            }
+        }
+
+        // --- DASHBOARD ---
+        function refreshDashboard() {
+            const net = trades.reduce((s, t) => s + t.pl, 0);
+            const bal = config.cap + net;
+            document.getElementById('d-cap').innerText = `$${config.cap}`;
+            document.getElementById('d-bal').innerText = `$${bal.toFixed(2)}`;
+            document.getElementById('d-net').innerText = `$${net.toFixed(2)}`;
+            document.getElementById('d-md').innerText = `$${(config.cap * (config.md/100)).toFixed(2)}`;
+            fetchLiveNews();
+        }
+
+        // --- HISTORY ---
+        function refreshHistory() {
+            const body = document.getElementById('log-body');
+            body.innerHTML = trades.map(t => `
+                <tr>
+                    <td>${t.date}</td>
+                    <td class="font-bold">${t.symbol}</td>
+                    <td>${t.type}</td>
+                    <td>${t.lot}</td>
+                    <td>${t.entry}</td>
+                    <td>${t.exit}</td>
+                    <td class="text-yellow-500">${t.rr}</td>
+                    <td class="${t.pl >= 0 ? 'text-green-500' : 'text-red-500'} font-bold">$${t.pl.toFixed(2)}</td>
+                    <td><span class="status-${t.status.toLowerCase()}">${t.status}</span></td>
+                    <td><a href="${t.link}" target="_blank" class="text-blue-400 italic text-[10px]">View Chart</a></td>
+                    <td>${t.strategy}</td>
+                    <td>${t.session}</td>
+                    <td class="text-gray-500 text-[10px]">${t.notes}</td>
+                </tr>
+            `).reverse().join('');
+        }
+
+        function saveSettings() {
+            config.cap = parseFloat(document.getElementById('s-cap').value);
+            config.md = parseFloat(document.getElementById('s-md').value);
+            config.time = document.getElementById('s-time').value;
+            localStorage.setItem('trj_cfg_v8', JSON.stringify(config));
+            alert("Settings Updated");
+            refreshDashboard();
+        }
+
+        // --- INIT ---
+        document.getElementById('s-cap').value = config.cap;
+        document.getElementById('s-md').value = config.md;
+        setInterval(() => { document.getElementById('live-clock').innerText = new Date().toLocaleTimeString(); }, 1000);
+        lucide.createIcons();
+        refreshDashboard();
+    </script>
+</body>
+</html>
